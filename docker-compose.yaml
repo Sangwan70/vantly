@@ -226,6 +226,7 @@ services:
   # -----------------------
   temporal-elasticsearch:
     container_name: temporal-elasticsearch
+    restart: unless-stopped
     image: elasticsearch:7.17.27
     environment:
       - cluster.routing.allocation.disk.threshold_enabled=true
@@ -244,6 +245,7 @@ services:
 
   temporal-postgresql:
     container_name: temporal-postgresql
+    restart: unless-stopped
     image: postgres:16
     environment:
       POSTGRES_PASSWORD: temporal
@@ -257,6 +259,7 @@ services:
 
   temporal:
     container_name: temporal
+    restart: unless-stopped
     ports:
       - '7233:7233'
     image: temporalio/auto-setup:1.28.1
@@ -296,6 +299,7 @@ services:
 
   temporal-ui:
     container_name: temporal-ui
+    restart: unless-stopped
     image: temporalio/ui:2.34.0
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
