@@ -1,9 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpException,
+  Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -290,6 +293,66 @@ export class UsersController {
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async rotateApiKey(@GetOrgFromRequest() organization: Organization) {
     return this._orgService.updateApiKey(organization.id);
+  }
+
+  // ---- additional API keys (Settings → Developers → "+ Add New Key") ----
+  @Get('/api-keys')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async listApiKeys(@GetOrgFromRequest() organization: Organization) {
+    return this._orgService.listApiKeys(organization.id);
+  }
+
+  @Post('/api-keys')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async createApiKey(
+    @GetOrgFromRequest() organization: Organization,
+    @Body('name') name: string
+  ) {
+    try {
+      return await this._orgService.createApiKey(organization.id, name);
+    } catch (e) {
+      throw new HttpException((e as Error).message || 'Could not create the key', 400);
+    }
+  }
+
+  @Post('/api-keys/:id/rotate')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async rotateExtraApiKey(
+    @GetOrgFromRequest() organization: Organization,
+    @Param('id') id: string
+  ) {
+    if (!(await this._orgService.rotateApiKeyById(organization.id, id))) {
+      throw new HttpException('Key not found', 404);
+    }
+    return { ok: true };
+  }
+
+  @Put('/api-keys/:id')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async renameApiKey(
+    @GetOrgFromRequest() organization: Organization,
+    @Param('id') id: string,
+    @Body('name') name: string
+  ) {
+    if (!(name || '').trim()) {
+      throw new HttpException('Give the key a name.', 400);
+    }
+    if (!(await this._orgService.renameApiKey(organization.id, id, name))) {
+      throw new HttpException('Key not found', 404);
+    }
+    return { ok: true };
+  }
+
+  @Delete('/api-keys/:id')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async deleteApiKey(
+    @GetOrgFromRequest() organization: Organization,
+    @Param('id') id: string
+  ) {
+    if (!(await this._orgService.deleteApiKey(organization.id, id))) {
+      throw new HttpException('Key not found', 404);
+    }
+    return { ok: true };
   }
 
   @Get('/subscription')

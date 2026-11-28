@@ -510,6 +510,238 @@ const CliSection = ({ apiKey }: { apiKey: string }) => {
   );
 };
 
+
+type ExtraKey = {
+  id: string;
+  name: string;
+  key: string;
+  lastUsedAt: string | null;
+  createdAt: string;
+};
+
+const btn =
+  'cursor-pointer px-[14px] h-[34px] bg-btnSimple hover:bg-boxHover transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px] disabled:opacity-50 disabled:cursor-not-allowed';
+
+const timeAgo = (iso: string | null, never: string) => {
+  if (!iso) return never;
+  const secs = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (secs < 3600) return `${Math.max(1, Math.round(secs / 60))} min`;
+  if (secs < 86400) return `${Math.round(secs / 3600)} h`;
+  return new Date(iso).toLocaleDateString();
+};
+
+const ExtraKeyRow = ({ k, onChanged }: { k: ExtraKey; onChanged: () => void }) => {
+  const t = useT();
+  const fetch = useFetch();
+  const toaster = useToaster();
+  const decision = useDecisionModal();
+  const [reveal, setReveal] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(k.name);
+
+  const rotate = useCallback(async () => {
+    const ok = await decision.open({
+      title: t('rotate_named_key', 'Rotate “{{name}}”?', { name: k.name }),
+      description: t(
+        'rotate_named_key_description',
+        'A new key replaces this one. Anything using the old key stops working — your other keys are not affected.'
+      ),
+      approveLabel: t('rotate', 'Rotate'),
+      cancelLabel: t('cancel', 'Cancel'),
+    });
+    if (!ok) return;
+    await fetch(`/user/api-keys/${k.id}/rotate`, { method: 'POST' });
+    setReveal(true);
+    onChanged();
+    toaster.show(t('api_key_rotated', 'API Key rotated successfully'), 'success');
+  }, [decision, fetch, k, onChanged, toaster]);
+
+  const remove = useCallback(async () => {
+    const ok = await decision.open({
+      title: t('delete_named_key', 'Delete “{{name}}”?', { name: k.name }),
+      description: t(
+        'delete_named_key_description',
+        'Anything using this key stops working straight away. Your other keys keep working.'
+      ),
+      approveLabel: t('delete', 'Delete'),
+      cancelLabel: t('cancel', 'Cancel'),
+    });
+    if (!ok) return;
+    await fetch(`/user/api-keys/${k.id}`, { method: 'DELETE' });
+    onChanged();
+    toaster.show(t('api_key_deleted', 'API key deleted'), 'success');
+  }, [decision, fetch, k, onChanged, toaster]);
+
+  const saveName = useCallback(async () => {
+    if (!name.trim() || name.trim() === k.name) {
+      setEditing(false);
+      setName(k.name);
+      return;
+    }
+    await fetch(`/user/api-keys/${k.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    setEditing(false);
+    onChanged();
+  }, [fetch, k, name, onChanged]);
+
+  return (
+    <div className="flex flex-col gap-[10px] py-[14px] border-t border-newBorder first:border-t-0">
+      <div className="flex items-center justify-between gap-[12px]">
+        {editing ? (
+          <input
+            autoFocus
+            value={name}
+            maxLength={60}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && saveName()}
+            onBlur={saveName}
+            className="bg-newBgColorInner border border-newBorder rounded-[8px] px-[12px] h-[34px] text-[14px] outline-none flex-1 max-w-[360px]"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            data-tooltip-id="tooltip"
+            data-tooltip-content={t('rename', 'Rename')}
+            className="text-[14px] font-[600] text-start hover:underline"
+          >
+            {k.name}
+          </button>
+        )}
+        <div className="text-[12px] text-customColor18 shrink-0">
+          {t('created', 'Created')} {new Date(k.createdAt).toLocaleDateString()} ·{' '}
+          {t('last_used', 'Last used')} {timeAgo(k.lastUsedAt, t('never', 'never'))}
+        </div>
+      </div>
+      <div className="bg-newBgColorInner border border-newBorder rounded-[8px] px-[16px] h-[40px] flex items-center overflow-hidden">
+        <code className="text-[13px] flex-1 truncate">
+          {reveal ? (
+            k.key
+          ) : (
+            <span className="flex items-center">
+              <span className="blur-sm select-none">{k.key.slice(0, -5)}</span>
+              <span>{k.key.slice(-5)}</span>
+            </span>
+          )}
+        </code>
+      </div>
+      <div className="flex gap-[8px] flex-wrap">
+        <button type="button" className={btn} onClick={() => setReveal(!reveal)}>
+          {reveal ? t('hide', 'Hide') : t('reveal', 'Reveal')}
+        </button>
+        <CopyButton text={k.key} label={t('copy', 'Copy')} />
+        <button type="button" className={btn} onClick={rotate}>
+          {t('rotate_key', 'Rotate Key')}
+        </button>
+        <button type="button" className={clsx(btn, 'hover:!bg-red-600/20 text-red-400')} onClick={remove}>
+          {t('delete', 'Delete')}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const ExtraApiKeys = () => {
+  const t = useT();
+  const fetch = useFetch();
+  const toaster = useToaster();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => (await fetch('/user/api-keys')).json(), []);
+  const { data, mutate } = useSWR<ExtraKey[]>('/user/api-keys', load);
+  const keys = Array.isArray(data) ? data : [];
+
+  const create = useCallback(async () => {
+    if (!name.trim()) {
+      toaster.show(t('give_key_a_name', 'Give the key a name, e.g. “n8n” or “Broadcast Studio”'), 'warning');
+      return;
+    }
+    setBusy(true);
+    const res = await fetch('/user/api-keys', {
+      method: 'POST',
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      toaster.show(err?.message || t('could_not_create_key', 'Could not create the key'), 'warning');
+      return;
+    }
+    setName('');
+    setAdding(false);
+    await mutate();
+    toaster.show(t('api_key_created', 'New API key created'), 'success');
+  }, [fetch, mutate, name, toaster]);
+
+  return (
+    <div className="bg-newBgColorInnerInner rounded-[12px] border border-newBorder overflow-hidden">
+      <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder flex items-start justify-between gap-[12px]">
+        <div>
+          <div className="text-[15px] font-[600]">
+            {t('additional_api_keys', 'Additional API Keys')}
+            {keys.length ? ` · ${keys.length}` : ''}
+          </div>
+          <div className="text-[13px] text-customColor18 mt-[2px]">
+            {t(
+              'additional_api_keys_description',
+              'Give each platform or tool its own key, and keep spares as fallbacks. Every key works for the API, MCP and CLI; deleting one never affects the others.'
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          disabled={adding}
+          className="cursor-pointer shrink-0 px-[16px] h-[36px] bg-[#612BD3] hover:bg-[#5520CB] text-white transition-colors rounded-[8px] text-[13px] font-[600] flex items-center gap-[6px] disabled:opacity-60"
+        >
+          <span className="text-[16px] leading-none">+</span>
+          {t('add_new_key', 'Add New Key')}
+        </button>
+      </div>
+      <div className="px-[20px] py-[6px]">
+        {adding && (
+          <div className="flex gap-[8px] items-center py-[14px]">
+            <input
+              autoFocus
+              value={name}
+              maxLength={60}
+              placeholder={t('key_name_placeholder', 'Key name, e.g. n8n, Broadcast Studio, Zapier')}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') create();
+                if (e.key === 'Escape') setAdding(false);
+              }}
+              className="bg-newBgColorInner border border-newBorder rounded-[8px] px-[12px] h-[36px] text-[14px] outline-none flex-1"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={create}
+              className="cursor-pointer px-[16px] h-[36px] bg-[#612BD3] hover:bg-[#5520CB] text-white transition-colors rounded-[8px] text-[13px] font-[600] disabled:opacity-60"
+            >
+              {t('create_key', 'Create key')}
+            </button>
+            <button type="button" className={btn} onClick={() => { setAdding(false); setName(''); }}>
+              {t('cancel', 'Cancel')}
+            </button>
+          </div>
+        )}
+        {!adding && !keys.length && (
+          <div className="text-[13px] text-customColor18 py-[14px]">
+            {t('no_additional_keys', 'No additional keys yet. Your Default key above keeps working as before.')}
+          </div>
+        )}
+        {keys.map((k) => (
+          <ExtraKeyRow key={k.id} k={k} onChanged={() => mutate()} />
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const PublicApiContent = () => {
   const user = useUser();
   const { backendUrl, frontEndUrl, mcpUrl } = useVariables();
@@ -573,7 +805,8 @@ const PublicApiContent = () => {
         <div className="bg-newBgColorInner px-[20px] py-[14px] border-b border-newBorder flex items-start justify-between gap-[12px]">
           <div>
             <div className="text-[15px] font-[600]">
-              {t('api_key', 'API Key')}
+              {t('api_key', 'API Key')}{' '}
+              <span className="text-[12px] font-[500] text-customColor18">· {t('default_key', 'Default')}</span>
             </div>
             <div className="text-[13px] text-customColor18 mt-[2px]">
               {t(
@@ -699,6 +932,8 @@ const PublicApiContent = () => {
           </div>
         </div>
       </div>
+
+      <ExtraApiKeys />
 
       <CliSection apiKey={user.publicApi} />
 

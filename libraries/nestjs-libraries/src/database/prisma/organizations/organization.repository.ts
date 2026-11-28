@@ -10,7 +10,8 @@ export class OrganizationRepository {
   constructor(
     private _organization: PrismaRepository<'organization'>,
     private _userOrg: PrismaRepository<'userOrganization'>,
-    private _user: PrismaRepository<'user'>
+    private _user: PrismaRepository<'user'>,
+    private _apiKey: PrismaRepository<'apiKey'>
   ) {}
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -52,21 +53,89 @@ export class OrganizationRepository {
     });
   }
 
-  getOrgByApiKey(api: string) {
-    return this._organization.model.organization.findFirst({
-      where: {
-        apiKey: api,
-      },
-      include: {
-        subscription: {
-          select: {
-            subscriptionTier: true,
-            totalChannels: true,
-            isLifetime: true,
-          },
+  async getOrgByApiKey(api: string) {
+    const include = {
+      subscription: {
+        select: {
+          subscriptionTier: true,
+          totalChannels: true,
+          isLifetime: true,
         },
       },
+    };
+    if (!api) {
+      return null;
+    }
+    const org = await this._organization.model.organization.findFirst({
+      where: { apiKey: api },
+      include,
     });
+    if (org) {
+      return org;
+    }
+    // Additional keys (Settings → Developers → "+ Add New Key")
+    const extra = await this._apiKey.model.apiKey.findUnique({
+      where: { key: api },
+      select: { id: true, organizationId: true, lastUsedAt: true },
+    });
+    if (!extra) {
+      return null;
+    }
+    if (!extra.lastUsedAt || Date.now() - extra.lastUsedAt.getTime() > 5 * 60 * 1000) {
+      this._apiKey.model.apiKey
+        .update({ where: { id: extra.id }, data: { lastUsedAt: new Date() } })
+        .catch(() => undefined);
+    }
+    return this._organization.model.organization.findFirst({
+      where: { id: extra.organizationId },
+      include,
+    });
+  }
+
+  listApiKeys(orgId: string) {
+    return this._apiKey.model.apiKey.findMany({
+      where: { organizationId: orgId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, name: true, key: true, lastUsedAt: true, createdAt: true },
+    });
+  }
+
+  countApiKeys(orgId: string) {
+    return this._apiKey.model.apiKey.count({ where: { organizationId: orgId } });
+  }
+
+  createApiKey(orgId: string, name: string) {
+    return this._apiKey.model.apiKey.create({
+      data: {
+        organizationId: orgId,
+        name,
+        key: AuthService.fixedEncryption(makeId(20)),
+      },
+      select: { id: true, name: true, key: true, lastUsedAt: true, createdAt: true },
+    });
+  }
+
+  async rotateApiKeyById(orgId: string, id: string) {
+    const { count } = await this._apiKey.model.apiKey.updateMany({
+      where: { id, organizationId: orgId },
+      data: { key: AuthService.fixedEncryption(makeId(20)), lastUsedAt: null },
+    });
+    return count > 0;
+  }
+
+  async renameApiKey(orgId: string, id: string, name: string) {
+    const { count } = await this._apiKey.model.apiKey.updateMany({
+      where: { id, organizationId: orgId },
+      data: { name },
+    });
+    return count > 0;
+  }
+
+  async deleteApiKey(orgId: string, id: string) {
+    const { count } = await this._apiKey.model.apiKey.deleteMany({
+      where: { id, organizationId: orgId },
+    });
+    return count > 0;
   }
 
   getCount() {

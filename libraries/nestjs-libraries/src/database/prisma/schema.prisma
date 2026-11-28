@@ -55,6 +55,7 @@ model Organization {
   oauthAuthorizations OAuthAuthorization[]
   promoteCompetitors  PromoteCompetitor[]
   promoteHashtagSets  PromoteHashtagSet[]
+  apiKeys             ApiKey[]
 
   @@index([apiKey])
   @@index([streakSince])
@@ -1367,4 +1368,21 @@ model PromoteHashtagSet {
 
   @@index([organizationId])
   @@index([deletedAt])
+}
+
+// Additional API keys per organization (Settings → Developers → "+ Add New Key").
+// Organization.apiKey stays the "Default" key; every key here works the same way
+// for the public API, MCP and CLI, so users can keep fallbacks and give each
+// platform its own key (and revoke one without breaking the others).
+model ApiKey {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  key            String       @unique
+  lastUsedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
 }

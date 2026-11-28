@@ -14,6 +14,7 @@ export const languages = [
   'ar',
   'tr',
   'vi',
+  'hi',
 ];
 
 export const defaultNS = 'translation';

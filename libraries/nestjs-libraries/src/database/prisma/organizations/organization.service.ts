@@ -90,6 +90,36 @@ export class OrganizationService {
     return this._organizationRepository.updateApiKey(orgId);
   }
 
+  // ---- additional API keys ----
+  static readonly MAX_EXTRA_API_KEYS = 20;
+
+  listApiKeys(orgId: string) {
+    return this._organizationRepository.listApiKeys(orgId);
+  }
+
+  async createApiKey(orgId: string, name: string) {
+    const clean = (name || '').trim().slice(0, 60);
+    if (!clean) {
+      throw new Error('Give the key a name.');
+    }
+    if ((await this._organizationRepository.countApiKeys(orgId)) >= OrganizationService.MAX_EXTRA_API_KEYS) {
+      throw new Error(`You can have up to ${OrganizationService.MAX_EXTRA_API_KEYS} additional keys.`);
+    }
+    return this._organizationRepository.createApiKey(orgId, clean);
+  }
+
+  rotateApiKeyById(orgId: string, id: string) {
+    return this._organizationRepository.rotateApiKeyById(orgId, id);
+  }
+
+  renameApiKey(orgId: string, id: string, name: string) {
+    return this._organizationRepository.renameApiKey(orgId, id, (name || '').trim().slice(0, 60));
+  }
+
+  deleteApiKey(orgId: string, id: string) {
+    return this._organizationRepository.deleteApiKey(orgId, id);
+  }
+
   getTeam(orgId: string) {
     return this._organizationRepository.getTeam(orgId);
   }
