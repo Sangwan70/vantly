@@ -151,9 +151,8 @@ export class UsersRepository {
         providerName: {
           not: Provider.LOCAL,
         },
-        password: {
-          not: null,
-        },
+        // social accounts are created with an empty password
+        AND: [{ password: { not: null } }, { password: { not: '' } }],
       },
       include: {
         picture: {

@@ -81,10 +81,10 @@ export const SetPasswordComponent: FC<{ onDone: () => void }> = ({
         )}
       </div>
       <FormProvider {...form}>
-        <form
-          onSubmit={form.handleSubmit(submit)}
-          className="flex flex-col gap-[16px]"
-        >
+        {/* Not a <form>: this box sits inside the profile settings form, and a
+            form inside a form is submitted by the browser itself (a GET that
+            puts the fields in the address) instead of by this handler. */}
+        <div className="flex flex-col gap-[16px]">
           <Input
             label={t('new_password', 'New Password')}
             name="password"
@@ -100,9 +100,9 @@ export const SetPasswordComponent: FC<{ onDone: () => void }> = ({
             autoComplete="new-password"
           />
           <div>
-            <Button type="submit">{t('set_password', 'Set Password')}</Button>
+            <Button type="button" onClick={form.handleSubmit(submit)}>{t('set_password', 'Set Password')}</Button>
           </div>
-        </form>
+        </div>
       </FormProvider>
     </div>
   );

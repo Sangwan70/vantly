@@ -47,10 +47,10 @@ export const ChangePasswordComponent = () => {
         {t('change_password', 'Change Password')}
       </h3>
       <FormProvider {...form}>
-        <form
-          onSubmit={form.handleSubmit(submit)}
-          className="flex flex-col gap-[16px]"
-        >
+        {/* Not a <form>: this box sits inside the profile settings form, and a
+            form inside a form is submitted by the browser itself (a GET that
+            puts the fields in the address) instead of by this handler. */}
+        <div className="flex flex-col gap-[16px]">
           <Input
             label={t('current_password', 'Current Password')}
             name="oldPassword"
@@ -73,11 +73,11 @@ export const ChangePasswordComponent = () => {
             autoComplete="new-password"
           />
           <div>
-            <Button type="submit">
+            <Button type="button" onClick={form.handleSubmit(submit)}>
               {t('update_password', 'Update Password')}
             </Button>
           </div>
-        </form>
+        </div>
       </FormProvider>
     </div>
   );
