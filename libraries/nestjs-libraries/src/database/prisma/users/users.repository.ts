@@ -139,6 +139,33 @@ export class UsersRepository {
     });
   }
 
+  // A social-login account (Google, GitHub, ...) that has also set a password,
+  // so it can sign in with its email and password too.
+  getSocialUserWithPasswordByEmail(email: string) {
+    return this._user.model.user.findFirst({
+      where: {
+        email: {
+          equals: email,
+          mode: 'insensitive',
+        },
+        providerName: {
+          not: Provider.LOCAL,
+        },
+        password: {
+          not: null,
+        },
+      },
+      include: {
+        picture: {
+          select: {
+            id: true,
+            path: true,
+          },
+        },
+      },
+    });
+  }
+
   getUserWithActiveSubscriptionByEmail(email: string, excludeUserId: string) {
     return this._user.model.user.findFirst({
       where: {
@@ -447,6 +474,17 @@ export class UsersRepository {
       where: {
         id,
         providerName: Provider.LOCAL,
+      },
+      data: {
+        password: AuthService.hashPassword(password),
+      },
+    });
+  }
+
+  setPassword(id: string, password: string) {
+    return this._user.model.user.update({
+      where: {
+        id,
       },
       data: {
         password: AuthService.hashPassword(password),

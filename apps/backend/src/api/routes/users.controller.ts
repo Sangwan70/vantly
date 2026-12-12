@@ -29,6 +29,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { ChangePasswordDto } from '@gitroom/nestjs-libraries/dtos/users/change-password.dto';
+import { SetPasswordDto } from '@gitroom/nestjs-libraries/dtos/users/set-password.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { RealIP } from 'nestjs-real-ip';
@@ -271,6 +272,23 @@ export class UsersController {
         body.oldPassword,
         body.password
       );
+    } catch (err) {
+      throw new HttpException((err as Error).message, 400);
+    }
+  }
+
+  @Get('/password-status')
+  async getPasswordStatus(@GetUserFromRequest() user: User) {
+    return this._userService.getPasswordStatus(user.id);
+  }
+
+  @Post('/set-password')
+  async setPassword(
+    @GetUserFromRequest() user: User,
+    @Body() body: SetPasswordDto
+  ) {
+    try {
+      return await this._userService.setPassword(user.id, body.password);
     } catch (err) {
       throw new HttpException((err as Error).message, 400);
     }

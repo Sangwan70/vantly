@@ -25,6 +25,40 @@ export class UsersService {
     return this._usersRepository.getUserById(id);
   }
 
+  // Email + password sign-in: the email account first, otherwise a social-login
+  // account that has set a password.
+  async getUserForPasswordLogin(email: string) {
+    return (
+      (await this._usersRepository.getUserByEmail(email)) ||
+      (await this._usersRepository.getSocialUserWithPasswordByEmail(email))
+    );
+  }
+
+  async getPasswordStatus(userId: string) {
+    const user = await this._usersRepository.getUserById(userId);
+    return {
+      hasPassword: !!user?.password,
+      provider: user?.providerName || '',
+    };
+  }
+
+  async setPassword(userId: string, password: string) {
+    const user = await this._usersRepository.getUserById(userId);
+
+    if (!user) {
+      throw new Error('Password setup is not available for this account.');
+    }
+
+    if (user.password) {
+      throw new Error(
+        'This account already has a password. Use Change Password instead.'
+      );
+    }
+
+    await this._usersRepository.setPassword(userId, password);
+    return { success: true };
+  }
+
   // Self-heals existing accounts: if this user's email matches SUPER_ADMIN_USER
   // but they registered before the flag existed (or before the env var was
   // set), promote them to super admin on next login instead of requiring a
@@ -199,7 +233,7 @@ export class UsersService {
   ) {
     const user = await this._usersRepository.getUserById(userId);
 
-    if (!user || user.providerName !== Provider.LOCAL || !user.password) {
+    if (!user || !user.password) {
       throw new Error(
         'Password change is not available for this account.'
       );
@@ -209,7 +243,7 @@ export class UsersService {
       throw new Error('Current password is incorrect.');
     }
 
-    await this._usersRepository.updatePassword(userId, newPassword);
+    await this._usersRepository.setPassword(userId, newPassword);
     return { success: true };
   }
 

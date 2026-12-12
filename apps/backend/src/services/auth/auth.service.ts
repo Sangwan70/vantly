@@ -82,15 +82,22 @@ export class AuthService {
         return obj;
       }
 
-      if (!user || !AuthChecker.comparePassword(body.password, user.password)) {
+      // An email account, or a social-login account that has set a password.
+      const loginUser =
+        user || (await this._userService.getUserForPasswordLogin(body.email));
+      if (
+        !loginUser ||
+        !loginUser.password ||
+        !AuthChecker.comparePassword(body.password, loginUser.password)
+      ) {
         throw new Error('Invalid user name or password');
       }
 
-      if (!user.activated) {
+      if (!loginUser.activated) {
         throw new Error('User is not activated');
       }
 
-      const ensuredUser = await this._userService.ensureSuperAdmin(user);
+      const ensuredUser = await this._userService.ensureSuperAdmin(loginUser);
       return { addedOrg: false, jwt: await this.jwt(ensuredUser) };
     }
 

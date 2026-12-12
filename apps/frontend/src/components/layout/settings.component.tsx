@@ -35,7 +35,7 @@ import { ApprovedAppsComponent } from '@gitroom/frontend/components/approved-app
 import { Input } from '@gitroom/react/form/input';
 import { Textarea } from '@gitroom/react/form/textarea';
 import { Button } from '@gitroom/react/form/button';
-import { ChangePasswordComponent } from '@gitroom/frontend/components/settings/change-password.component';
+import { PasswordSettingsComponent } from '@gitroom/frontend/components/settings/set-password.component';
 export const SettingsPopup: FC<{
   getRef?: Ref<any>;
 }> = (props) => {
@@ -208,7 +208,7 @@ export const SettingsPopup: FC<{
                       <Button type="submit">{t('save', 'Save')}</Button>
                     </div>
                   </div>
-                  {user?.providerName === 'LOCAL' && <ChangePasswordComponent />}
+                  <PasswordSettingsComponent />
                 </div>
               )}
 
