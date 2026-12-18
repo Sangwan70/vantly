@@ -284,16 +284,27 @@ export class StripeService extends PaymentProviderAbstract {
   }
 
   async getPackages() {
-    const products = await (await this.getClient()).prices.list({
-      active: true,
-      expand: ['data.tiers', 'data.product'],
-      lookup_keys: [
-        'standard_monthly',
-        'standard_yearly',
-        'pro_monthly',
-        'pro_yearly',
-      ],
-    });
+    // No usable Stripe key (RazorPay-only setups keep a placeholder): no
+    // Stripe packages. Stripe's own 401 must not reach the browser - the app
+    // treats any 401 as an expired session and signs the user out.
+    let products: Stripe.ApiList<Stripe.Price>;
+    try {
+      products = await (await this.getClient()).prices.list({
+        active: true,
+        expand: ['data.tiers', 'data.product'],
+        lookup_keys: [
+          'standard_monthly',
+          'standard_yearly',
+          'pro_monthly',
+          'pro_yearly',
+        ],
+      });
+    } catch (e: any) {
+      if (e?.type === 'StripeAuthenticationError') {
+        return {};
+      }
+      throw e;
+    }
 
     const productsList = groupBy(
       products.data.map((p) => ({
