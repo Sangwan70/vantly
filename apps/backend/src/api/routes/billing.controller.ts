@@ -66,21 +66,12 @@ export class BillingController {
   // fallback, razorpay as the ultimate default. See
   // payment-gateway-settings.service.ts.
   //
-  // Deliberately NOT used for actions on an EXISTING org's subscription
-  // (see isOrgOnRazorpay() below) - this can change at any time via the
-  // Admin Panel, and current subscribers must keep being serviced by
-  // whichever gateway they actually subscribed through.
+  // Deliberately NOT used for actions on an EXISTING org's subscription -
+  // this can change at any time via the Admin Panel, and current
+  // subscribers stay with the gateway that owns their subscription row
+  // (see provider() above).
   private isRazorpay(): Promise<boolean> {
     return this._paymentGatewaySettingsService.isRazorpayActive();
-  }
-
-  // Which gateway THIS organization's existing subscription actually runs
-  // on, independent of the current global default above.
-  // razorpaySubscriptionId is only ever set by razorpay.service.ts's
-  // subscribe(), so its presence is a reliable per-org signal - see
-  // Organization.razorpaySubscriptionId's doc comment in schema.prisma.
-  private isOrgOnRazorpay(org: Organization): boolean {
-    return !!org.razorpaySubscriptionId;
   }
 
   @Get('/check/:id')
@@ -158,17 +149,8 @@ export class BillingController {
     }
 
     const uniqueId = req?.cookies?.track;
-
-    if (await this.isRazorpay()) {
-      return this._razorpayService.subscribe(
-        uniqueId,
-        org.id,
-        user.id,
-        body,
-        org.allowTrial
-      );
-    }
-
+    // provider(org): the org's current gateway, or the admin-selected one
+    // for an org without a subscription
     return (await this.provider(org)).subscribe(
       uniqueId,
       org.id,
@@ -224,10 +206,6 @@ export class BillingController {
       `Organization ${org.name} has cancelled their subscription because: ${body.feedback}`,
       user.email
     );
-
-    if (this.isOrgOnRazorpay(org)) {
-      return this._razorpayService.setToCancel(org.id);
-    }
 
     return (await this.provider(org)).setToCancel(org.id);
   }

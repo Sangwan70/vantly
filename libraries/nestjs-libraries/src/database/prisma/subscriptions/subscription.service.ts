@@ -98,8 +98,8 @@ export class SubscriptionService {
     );
   }
 
-  setProviderByOrgId(organizationId: string, provider: string) {
-    return this._subscriptionRepository.setProviderByOrgId(
+  claimDefaultProviderRow(organizationId: string, provider: string) {
+    return this._subscriptionRepository.claimDefaultProviderRow(
       organizationId,
       provider
     );

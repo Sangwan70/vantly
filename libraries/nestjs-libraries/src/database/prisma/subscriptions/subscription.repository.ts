@@ -101,15 +101,16 @@ export class SubscriptionRepository {
   }
 
   // A verified payment from a gateway makes that gateway the owner of the
-  // org's subscription row (rows created before the provider column, or by
-  // an admin grant, default to "stripe")
-  setProviderByOrgId(organizationId: string, provider: string) {
+  // org's subscription row. Only rows holding the column's "stripe" default
+  // (stored before the column, or by an admin grant) - never a lifetime deal
+  // or another store's row.
+  claimDefaultProviderRow(organizationId: string, provider: string) {
     return this._subscription.model.subscription.updateMany({
       where: {
         organizationId,
-        provider: {
-          not: provider,
-        },
+        provider: 'stripe',
+        isLifetime: false,
+        deletedAt: null,
       },
       data: {
         provider,
@@ -122,10 +123,15 @@ export class SubscriptionRepository {
   claimLiveRazorpaySubscriptions(provider: string) {
     return this._subscription.model.subscription.updateMany({
       where: {
-        provider: {
-          not: provider,
-        },
+        provider: 'stripe',
+        isLifetime: false,
+        deletedAt: null,
         organization: {
+          // rzp_ customer keys are only created by RazorPay; a Stripe
+          // customer id (cus_) means Stripe may own this row
+          paymentId: {
+            startsWith: 'rzp_',
+          },
           razorpaySubscriptionStatus: {
             in: ['active', 'authenticated', 'pending'],
           },

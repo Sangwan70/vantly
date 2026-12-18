@@ -71,6 +71,9 @@ export class RazorpayReactivationUnsupportedError extends Error {
   }
 }
 
+// A RazorPay subscription in one of these states no longer charges
+const TERMINAL_STATUSES = ['cancelled', 'completed', 'expired', 'halted'];
+
 // Registered with Postiz's PaymentService (provider "razorpay"), so actions
 // routed by the subscription's provider - account deletion, admin cancel,
 // /billing/* for an org already on RazorPay - reach this gateway.
@@ -147,11 +150,17 @@ export class RazorpayService
   // Account deletion: stop charging right away. Must not throw when there is
   // nothing to cancel.
   override async cancelAllSubscriptions(organizationId: string) {
+    if (!(await this.isAvailable())) {
+      return;
+    }
     const org = await this._organizationService.getOrgById(organizationId);
-    if (org?.razorpaySubscriptionId) {
+    if (
+      org?.razorpaySubscriptionId &&
+      !TERMINAL_STATUSES.includes(org.razorpaySubscriptionStatus || '')
+    ) {
       await this.cancelNow(organizationId, org.razorpaySubscriptionId);
     }
-    if (org?.paymentId) {
+    if (org?.paymentId?.startsWith('rzp_')) {
       await this._subscriptionService.deleteSubscription(
         org.paymentId,
         RAZORPAY_PROVIDER
@@ -550,7 +559,10 @@ export class RazorpayService
     }
 
     const customerId = await this.getOrCreateCustomerKey(org);
-    await this._subscriptionService.setProviderByOrgId(org.id, RAZORPAY_PROVIDER);
+    await this._subscriptionService.claimDefaultProviderRow(
+      org.id,
+      RAZORPAY_PROVIDER
+    );
     await this._subscriptionService.createOrUpdateSubscription(
       RAZORPAY_PROVIDER,
       false,
@@ -598,7 +610,6 @@ export class RazorpayService
     await this._organizationService.updateRazorpaySubscription(org.id, subId, status);
 
     const customerId = await this.getOrCreateCustomerKey(org);
-    await this._subscriptionService.setProviderByOrgId(org.id, RAZORPAY_PROVIDER);
     await this._subscriptionService.deleteSubscription(customerId, RAZORPAY_PROVIDER);
   }
 
