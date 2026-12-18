@@ -16,7 +16,7 @@ const makeClient = (redirectUri: string) =>
 
 @AuthProvider({ provider: 'GOOGLE' })
 export class GoogleProvider extends AuthProviderAbstract {
-  generateLink(query?: { redirect_uri?: string }) {
+  generateLink(query?: { redirect_uri?: string; state?: string }) {
     const redirectUri = query?.redirect_uri || defaultRedirect();
     return makeClient(redirectUri).generateAuthUrl({
       access_type: 'online',
@@ -33,7 +33,7 @@ export class GoogleProvider extends AuthProviderAbstract {
       // with multiple Google accounts choose which one, but skips the
       // forced re-consent for a scope set Google already approved.
       prompt: 'select_account',
-      state: 'login',
+      state: query?.state || 'login',
       redirect_uri: redirectUri,
       scope: [
         'https://www.googleapis.com/auth/userinfo.profile',

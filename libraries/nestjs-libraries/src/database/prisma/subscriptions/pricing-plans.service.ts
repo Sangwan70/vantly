@@ -96,6 +96,7 @@ function seedDataFor(tier: PricingPlanTier): PricingPlanDto {
     imageGenerationCount: source.image_generation_count,
     generateVideos: source.generate_videos,
     youtubeTextSuggestions: source.youtube_text_suggestions,
+    clippingMinutes: source.clipping_minutes,
     publicApi: source.public_api,
     webhooks: source.webhooks,
     autoPost: source.autoPost,
@@ -119,6 +120,10 @@ function toInner(row: PricingPlan): PricingInnerInterface {
     image_generation_count: row.imageGenerationCount,
     generate_videos: row.generateVideos,
     youtube_text_suggestions: row.youtubeTextSuggestions,
+    clipping_minutes:
+      row.clippingMinutes ??
+      DEFAULT_PRICING[row.tier as PricingPlanTier]?.clipping_minutes ??
+      0,
     public_api: row.publicApi,
     webhooks: row.webhooks,
     autoPost: row.autoPost,

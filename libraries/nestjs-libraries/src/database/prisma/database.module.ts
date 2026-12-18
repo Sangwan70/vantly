@@ -18,8 +18,14 @@ import { NotificationsRepository } from '@gitroom/nestjs-libraries/database/pris
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { StripeService } from '@gitroom/nestjs-libraries/services/stripe.service';
 import { RazorpayService } from '@gitroom/nestjs-libraries/services/razorpay.service';
+import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
+import { PaymentProviderManager } from '@gitroom/nestjs-libraries/services/payment/payment.provider.manager';
+import { RevenueCatProvider } from '@gitroom/nestjs-libraries/services/payment/providers/revenuecat.provider';
 import { ExtractContentService } from '@gitroom/nestjs-libraries/openai/extract.content.service';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
+import { DeepgramService } from '@gitroom/nestjs-libraries/deepgram/deepgram.service';
+import { ClippingService } from '@gitroom/nestjs-libraries/database/prisma/clipping/clipping.service';
+import { ClippingRepository } from '@gitroom/nestjs-libraries/database/prisma/clipping/clipping.repository';
 import { AgenciesService } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.service';
 import { AgenciesRepository } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.repository';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
@@ -94,6 +100,9 @@ import { EmailSuppressionService } from '@gitroom/nestjs-libraries/database/pris
     PostsRepository,
     StripeService,
     RazorpayService,
+    PaymentService,
+    PaymentProviderManager,
+    RevenueCatProvider,
     SignatureRepository,
     AutopostRepository,
     AutopostService,
@@ -106,6 +115,9 @@ import { EmailSuppressionService } from '@gitroom/nestjs-libraries/database/pris
     RefreshIntegrationService,
     ExtractContentService,
     OpenaiService,
+    DeepgramService,
+    ClippingService,
+    ClippingRepository,
     FalService,
     EmailService,
     TrackService,

@@ -89,6 +89,12 @@ export class PricingPlanDto {
   @Min(0)
   youtubeTextSuggestions?: number;
 
+  // null = use the tier's default from pricing.ts
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  clippingMinutes?: number | null;
+
   @IsOptional()
   @IsBoolean()
   publicApi?: boolean;

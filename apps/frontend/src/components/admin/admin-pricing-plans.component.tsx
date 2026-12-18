@@ -32,6 +32,7 @@ interface PricingPlanRow {
   imageGenerationCount: number;
   generateVideos: number;
   youtubeTextSuggestions: number;
+  clippingMinutes?: number | null;
   publicApi: boolean;
   webhooks: number;
   autoPost: boolean;
@@ -101,6 +102,7 @@ const blankPlanForm = (tier: string): PricingPlanRow => ({
   imageGenerationCount: 0,
   generateVideos: 0,
   youtubeTextSuggestions: 0,
+  clippingMinutes: null,
   publicApi: false,
   webhooks: 0,
   autoPost: false,
@@ -414,6 +416,19 @@ const PricingPlanEditor: FC<{
             value={String(form.youtubeTextSuggestions)}
             onChange={(e) =>
               set('youtubeTextSuggestions', Number(e.target.value) || 0)
+            }
+          />
+          <Input
+            label="Video clipping minutes / mo (blank = default)"
+            name="clippingMinutes"
+            disableForm={true}
+            type="number"
+            value={form.clippingMinutes == null ? '' : String(form.clippingMinutes)}
+            onChange={(e) =>
+              set(
+                'clippingMinutes',
+                e.target.value === '' ? null : Number(e.target.value) || 0
+              )
             }
           />
         </div>
