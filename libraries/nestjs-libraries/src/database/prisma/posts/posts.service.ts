@@ -825,6 +825,9 @@ export class PostsService {
           });
           const validationErrors = await validate(instance as object, {
             skipMissingProperties: false,
+            // A provider with no settings (e.g. an empty DTO class) has nothing to validate;
+            // class-validator 0.14 would otherwise reject it as an "unknown value".
+            forbidUnknownValues: false,
           });
           settingsError = this.firstValidationError(validationErrors);
           valid = validationErrors.length === 0;
