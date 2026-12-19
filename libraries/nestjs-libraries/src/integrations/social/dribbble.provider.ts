@@ -180,16 +180,23 @@ export class DribbbleProvider extends SocialAbstract implements SocialProvider {
     formData.append('title', postDetails[0].settings.title);
     formData.append('description', postDetails[0].message);
 
-    const data2 = await this.getSsrfSafeAxios().post(
-      'https://api.dribbble.com/v2/shots',
-      formData,
-      {
-        headers: {
-          ...formData.getHeaders(),
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }
-    );
+    let data2;
+    try {
+      data2 = await this.getSsrfSafeAxios().post(
+        'https://api.dribbble.com/v2/shots',
+        formData,
+        {
+          headers: {
+            ...formData.getHeaders(),
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }
+      );
+    } catch (e: any) {
+      // keep Dribbble's own reason (e.g. which field failed validation) instead of only "status code 422"
+      const why = e?.response?.data ? JSON.stringify(e.response.data).slice(0, 500) : e?.message;
+      throw new Error(`Dribbble refused the shot (${e?.response?.status || 'no response'}): ${why}`);
+    }
 
     const location = data2.headers['location'];
     const newId = location.split('/').at(-1);

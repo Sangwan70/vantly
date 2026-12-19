@@ -7,7 +7,18 @@ import {
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import dayjs from 'dayjs';
 import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
-import { getPublicKey, Relay, finalizeEvent, SimplePool } from 'nostr-tools';
+import { getPublicKey, Relay, finalizeEvent, SimplePool, nip19 } from 'nostr-tools';
+
+// nostr-tools v2 signs with the secret key as bytes; the channel keeps it as hex text (or an nsec… string).
+// Posting passed the text as-is ("expected Uint8Array, got type=string"), so every Nostr post failed.
+function secretKey(key: string): Uint8Array {
+  const k = (key || '').trim();
+  if (k.startsWith('nsec')) {
+    const d = nip19.decode(k);
+    if (d.type === 'nsec') return d.data as Uint8Array;
+  }
+  return Uint8Array.from((k.match(/.{1,2}/g) || []).map((b) => parseInt(b, 16)));
+}
 
 import WebSocket from 'ws';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
@@ -182,7 +193,7 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
         tags: [],
         created_at: Math.floor(Date.now() / 1000),
       },
-      password
+      secretKey(password)
     );
 
     const eventId = await this.publish(id, textEvent);
@@ -219,7 +230,7 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
         ],
         created_at: Math.floor(Date.now() / 1000),
       },
-      password
+      secretKey(password)
     );
 
     const eventId = await this.publish(id, textEvent);
