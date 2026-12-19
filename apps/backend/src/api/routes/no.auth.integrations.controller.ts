@@ -192,8 +192,18 @@ export class NoAuthIntegrationsController {
           })
         );
 
+        // Pass the platform's own reason on to the connect page (e.g. Reddit's
+        // "Forbidden" when it refuses the app) instead of only a generic text
+        const reason =
+          typeof errAny?.message === 'string' &&
+          errAny.message.trim() &&
+          errAny.message !== 'Unknown Error'
+            ? errAny.message.trim().slice(0, 200)
+            : '';
         return res({
-          error: 'Authentication failed',
+          error: reason
+            ? `Authentication failed (${integration} said: ${reason})`
+            : 'Authentication failed',
           accessToken: '',
           id: '',
           name: '',
