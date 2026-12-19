@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, ReactNode, useCallback } from 'react';
+import { FC, Fragment, ReactNode, useCallback } from 'react';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -22,6 +22,8 @@ interface MenuItemInterface {
   // SUPERADMIN role - a superadmin who is only a plain USER of the org
   // they're currently viewing should still see this link.
   superAdminOnly?: boolean;
+  // Items of one section sit together; a thin divider separates sections
+  section?: 'publish' | 'grow' | 'library' | 'vantly' | 'account';
 }
 
 export const useMenuItem = () => {
@@ -60,6 +62,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/launches',
+      section: 'publish',
     },
     {
       name: 'Agent',
@@ -78,6 +81,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/agents',
+      section: 'publish',
     },
     {
       name: t('analytics', 'Analytics'),
@@ -99,6 +103,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/analytics',
+      section: 'grow',
     },
     {
       name: t('promote', 'Promote'),
@@ -120,6 +125,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/promote',
+      section: 'grow',
     },
     {
       name: t('feed', 'Feed'),
@@ -148,6 +154,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/feed',
+      section: 'grow',
     },
     {
       name: t('optimize', 'Optimize'),
@@ -169,6 +176,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/optimize',
+      section: 'grow',
     },
     {
       name: t('media', 'Media'),
@@ -190,6 +198,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/media',
+      section: 'library',
     },
     {
       name: t('plugs', 'Plugs'),
@@ -211,6 +220,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/plugs',
+      section: 'library',
     },
     {
       name: t('integrations', 'Integrations'),
@@ -232,6 +242,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/third-party',
+      section: 'library',
     },
   ] satisfies MenuItemInterface[] as MenuItemInterface[];
 
@@ -265,6 +276,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '#',
+      section: 'vantly',
       role: ['ADMIN', 'SUPERADMIN', 'USER'],
       requireBilling: true,
       onClick: handleVantlyUgcClick,
@@ -324,6 +336,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: 'https://affiliate.vantly.social',
+      section: 'vantly',
       role: ['ADMIN', 'SUPERADMIN', 'USER'],
       requireBilling: true,
     },
@@ -347,6 +360,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/billing',
+      section: 'account',
       role: ['ADMIN', 'SUPERADMIN'],
       requireBilling: true,
     },
@@ -377,6 +391,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/admin/dashboard',
+      section: 'account',
       superAdminOnly: true,
     },
     {
@@ -406,6 +421,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/settings',
+      section: 'account',
       role: ['ADMIN', 'USER', 'SUPERADMIN'],
     },
     {
@@ -425,6 +441,7 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '#',
+      section: 'account',
       onClick: logout,
     },
   ] satisfies MenuItemInterface[] as MenuItemInterface[];
@@ -436,13 +453,32 @@ export const useMenuItem = () => {
   };
 };
 
+// A divider before the first item of each new section
+const withDivider = (
+  item: MenuItemInterface,
+  index: number,
+  items: MenuItemInterface[]
+) => (
+  <Fragment key={item.name}>
+    {index > 0 && item.section !== items[index - 1].section && (
+      <div className="mx-auto my-[2px] h-px w-[28px] shrink-0 bg-newTableBorder" />
+    )}
+    <MenuItem
+      path={item.path}
+      label={item.name}
+      icon={item.icon}
+      onClick={item.onClick}
+    />
+  </Fragment>
+);
+
 export const TopMenu: FC = () => {
   const user = useUser();
   const { firstMenu, secondMenu } = useMenuItem();
   const { isGeneral, billingEnabled } = useVariables();
   return (
     <>
-      <div className="flex flex-1 flex-col gap-[4px] minCustom:gap-[6px] blurMe">
+      <div className="flex flex-1 flex-col gap-[2px] minCustom:gap-[4px] blurMe">
         {
           // @ts-ignore
           user?.orgId &&
@@ -467,18 +503,10 @@ export const TopMenu: FC = () => {
                 }
                 return true;
               })
-              .map((item, index) => (
-                <MenuItem
-                  path={item.path}
-                  label={item.name}
-                  icon={item.icon}
-                  key={item.name}
-                  onClick={item.onClick}
-                />
-              ))
+              .map(withDivider)
         }
       </div>
-      <div className="flex flex-col gap-[4px] minCustom:gap-[6px] pb-[4px] blurMe">
+      <div className="flex flex-col gap-[2px] minCustom:gap-[4px] pb-[4px] blurMe">
         {secondMenu
           .filter((f) => {
             if (f.hide) {
@@ -498,15 +526,7 @@ export const TopMenu: FC = () => {
             }
             return true;
           })
-          .map((item, index) => (
-            <MenuItem
-              path={item.path}
-              label={item.name}
-              icon={item.icon}
-              key={item.name}
-              onClick={item.onClick}
-            />
-          ))}
+          .map(withDivider)}
       </div>
     </>
   );

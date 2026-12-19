@@ -127,7 +127,7 @@ export const LayoutComponent = ({ children }: { children: ReactNode }) => {
                         >
                           {/* Scrolls when the menu is taller than the window
                               (Vantly adds several items to Postiz's menu) */}
-                          <div className="flex flex-col h-full gap-[16px] custom:gap-[8px] flex-1 py-[12px] overflow-y-auto overflow-x-hidden scrollbar-thin scrollbar-thumb-boxFocused scrollbar-track-transparent">
+                          <div className="flex flex-col h-full gap-[16px] custom:gap-[8px] flex-1 py-[12px] overflow-y-auto overflow-x-hidden scrollbar-none">
                             <Logo />
                             <TopMenu />
                           </div>
