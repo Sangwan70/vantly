@@ -31,6 +31,7 @@ export interface PricingInnerInterface {
   // freely (and reconsider a per-feature split if video review's heavier
   // token cost turns out to need its own limit).
   youtube_text_suggestions: number;
+  clipping_minutes: number;
   public_api: boolean;
   webhooks: number;
   autoPost: boolean;
@@ -57,6 +58,7 @@ export const pricing: PricingInterface = {
     autoPost: false,
     generate_videos: 0,
     youtube_text_suggestions: 0,
+    clipping_minutes: 0,
   },
   STANDARD: {
     current: 'STANDARD',
@@ -76,6 +78,7 @@ export const pricing: PricingInterface = {
     autoPost: false,
     generate_videos: 3,
     youtube_text_suggestions: 50,
+    clipping_minutes: 60,
   },
   TEAM: {
     current: 'TEAM',
@@ -95,6 +98,7 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 10,
     youtube_text_suggestions: 150,
+    clipping_minutes: 120,
   },
   PRO: {
     current: 'PRO',
@@ -114,6 +118,7 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 30,
     youtube_text_suggestions: 300,
+    clipping_minutes: 300,
   },
   ULTIMATE: {
     current: 'ULTIMATE',
@@ -133,5 +138,6 @@ export const pricing: PricingInterface = {
     autoPost: true,
     generate_videos: 60,
     youtube_text_suggestions: 600,
+    clipping_minutes: 600,
   },
 };

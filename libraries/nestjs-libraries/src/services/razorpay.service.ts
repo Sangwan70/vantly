@@ -1,5 +1,5 @@
 import Razorpay from 'razorpay';
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, Logger, OnModuleInit } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { Organization } from '@prisma/client';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
@@ -8,6 +8,12 @@ import { BillingSubscribeDto } from '@gitroom/nestjs-libraries/dtos/billing/bill
 import { PricingPlansService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing-plans.service';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { PaymentGatewaySettingsService } from '@gitroom/nestjs-libraries/database/prisma/settings/payment-gateway-settings.service';
+import {
+  PaymentPlatform,
+  PaymentProvider,
+  PaymentProviderAbstract,
+} from '@gitroom/nestjs-libraries/services/payment/payment.provider.interface';
+import { RAZORPAY_PROVIDER } from '@gitroom/nestjs-libraries/services/payment/payment.providers';
 
 /**
  * RazorPay payment gateway integration - the INR-billing counterpart to
@@ -65,8 +71,18 @@ export class RazorpayReactivationUnsupportedError extends Error {
   }
 }
 
-@Injectable()
-export class RazorpayService {
+// A RazorPay subscription in one of these states no longer charges
+const TERMINAL_STATUSES = ['cancelled', 'completed', 'expired', 'halted'];
+
+// Registered with Postiz's PaymentService (provider "razorpay"), so actions
+// routed by the subscription's provider - account deletion, admin cancel,
+// /billing/* for an org already on RazorPay - reach this gateway.
+@PaymentProvider({ provider: RAZORPAY_PROVIDER })
+export class RazorpayService
+  extends PaymentProviderAbstract
+  implements OnModuleInit
+{
+  platform: PaymentPlatform = 'web';
   private readonly _logger = new Logger(RazorpayService.name);
 
   // Lazily-built client, rebuilt only when the resolved key id changes -
@@ -81,7 +97,108 @@ export class RazorpayService {
     private readonly _organizationService: OrganizationService,
     private readonly _paymentGatewaySettingsService: PaymentGatewaySettingsService,
     private readonly _pricingPlansService: PricingPlansService
-  ) {}
+  ) {
+    super();
+  }
+
+  // Subscriptions paid through RazorPay before the provider column existed
+  // were stored with its default ("stripe"); mark them as RazorPay's so
+  // Postiz's provider checks route them here. Idempotent.
+  async onModuleInit() {
+    try {
+      const { count } =
+        await this._subscriptionService.claimLiveRazorpaySubscriptions(
+          RAZORPAY_PROVIDER
+        );
+      if (count) {
+        this._logger.log(`Marked ${count} existing subscription(s) as RazorPay`);
+      }
+    } catch (e: any) {
+      this._logger.error(`Could not mark RazorPay subscriptions: ${e?.message || e}`);
+    }
+  }
+
+  // --- PaymentProviderAbstract --------------------------------------------
+
+  validateWebhook(
+    rawBody: Buffer,
+    headers: Record<string, string | string[] | undefined>
+  ) {
+    const signature = headers['x-razorpay-signature'] as string | undefined;
+    if (!rawBody || !this.verifyWebhookSignature(rawBody, signature)) {
+      throw new HttpException('Invalid RazorPay webhook signature', 400);
+    }
+    return JSON.parse(rawBody.toString('utf8'));
+  }
+
+  async processWebhook(payload: any) {
+    const event = payload?.event as string | undefined;
+    switch (event) {
+      case 'subscription.activated':
+      case 'subscription.charged':
+        await this.handleSubscriptionActivatedOrCharged(payload);
+        break;
+      case 'subscription.cancelled':
+      case 'subscription.completed':
+      case 'subscription.halted':
+        await this.handleSubscriptionEnded(payload, event);
+        break;
+    }
+    return { ok: true };
+  }
+
+  // Account deletion: stop charging right away. Must not throw when there is
+  // nothing to cancel.
+  override async cancelAllSubscriptions(organizationId: string) {
+    if (!(await this.isAvailable())) {
+      return;
+    }
+    const org = await this._organizationService.getOrgById(organizationId);
+    if (
+      org?.razorpaySubscriptionId &&
+      !TERMINAL_STATUSES.includes(org.razorpaySubscriptionStatus || '')
+    ) {
+      await this.cancelNow(organizationId, org.razorpaySubscriptionId);
+    }
+    if (org?.paymentId?.startsWith('rzp_')) {
+      await this._subscriptionService.deleteSubscription(
+        org.paymentId,
+        RAZORPAY_PROVIDER
+      );
+    }
+  }
+
+  // Admin "cancel subscription": immediate, like Stripe's
+  override async cancelSubscription(organizationId: string) {
+    const org = await this._organizationService.getOrgById(organizationId);
+    if (!org?.razorpaySubscriptionId) {
+      throw new HttpException('No active RazorPay subscription found', 400);
+    }
+    await this.cancelNow(organizationId, org.razorpaySubscriptionId);
+    await this._subscriptionService.deleteSubscription(
+      await this.getOrCreateCustomerKey(org),
+      RAZORPAY_PROVIDER
+    );
+    return { ok: true };
+  }
+
+  private async cancelNow(organizationId: string, subscriptionId: string) {
+    try {
+      const client = await this.getClient();
+      const result = await client.subscriptions.cancel(subscriptionId, false);
+      await this._organizationService.updateRazorpaySubscription(
+        organizationId,
+        subscriptionId,
+        result.status || 'cancelled'
+      );
+    } catch (e: any) {
+      const message = e?.error?.description || e?.message || String(e);
+      // Already terminal: nothing left to stop
+      if (!/not cancellable in/i.test(message)) {
+        throw e;
+      }
+    }
+  }
 
   /** DB-first, env-fallback credential resolution - see
    * PaymentGatewaySettingsService.resolveRazorpayCredentials. */
@@ -234,7 +351,7 @@ export class RazorpayService {
    * StripeService.subscribe()'s signature so BillingController can select
    * between the two gateways with a single branch.
    */
-  async subscribe(
+  override async subscribe(
     uniqueId: string,
     organizationId: string,
     userId: string,
@@ -311,7 +428,7 @@ export class RazorpayService {
    * Throws RazorpayReactivationUnsupportedError if `reactivate` is true -
    * see this file's top docstring for why that's not implemented.
    */
-  async setToCancel(
+  override async setToCancel(
     organizationId: string,
     reactivate = false
   ): Promise<{ id: string; cancel_at?: Date }> {
@@ -442,7 +559,12 @@ export class RazorpayService {
     }
 
     const customerId = await this.getOrCreateCustomerKey(org);
+    await this._subscriptionService.claimDefaultProviderRow(
+      org.id,
+      RAZORPAY_PROVIDER
+    );
     await this._subscriptionService.createOrUpdateSubscription(
+      RAZORPAY_PROVIDER,
       false,
       uniqueId,
       customerId,
@@ -488,7 +610,7 @@ export class RazorpayService {
     await this._organizationService.updateRazorpaySubscription(org.id, subId, status);
 
     const customerId = await this.getOrCreateCustomerKey(org);
-    await this._subscriptionService.deleteSubscription(customerId);
+    await this._subscriptionService.deleteSubscription(customerId, RAZORPAY_PROVIDER);
   }
 
   /** Resolves the org a subscription.* webhook event is for: first via

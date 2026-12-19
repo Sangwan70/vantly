@@ -27,36 +27,15 @@ export class RazorpayController {
 
   @Post('/')
   async razorpay(@Req() req: RawBodyRequest<Request>) {
-    const rawBody = req.rawBody;
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
-    const signature = req.headers['x-razorpay-signature'] as string | undefined;
-
-    if (!rawBody || !this._razorpayService.verifyWebhookSignature(rawBody, signature)) {
-      throw new HttpException('Invalid RazorPay webhook signature', 400);
-    }
-
-    const payload = JSON.parse(rawBody.toString('utf8'));
-    const event = payload?.event as string | undefined;
-
-    if (!event) {
-      return { ok: true };
-    }
-
+    // Same path as Postiz's generic PaymentService.webhook()
+    const payload = this._razorpayService.validateWebhook(
+      req.rawBody as Buffer,
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-ignore
+      req.headers
+    );
     try {
-      switch (event) {
-        case 'subscription.activated':
-        case 'subscription.charged':
-          await this._razorpayService.handleSubscriptionActivatedOrCharged(payload);
-          return { ok: true };
-        case 'subscription.cancelled':
-        case 'subscription.completed':
-        case 'subscription.halted':
-          await this._razorpayService.handleSubscriptionEnded(payload, event);
-          return { ok: true };
-        default:
-          return { ok: true };
-      }
+      return await this._razorpayService.processWebhook(payload);
     } catch (e) {
       throw new HttpException(e, 500);
     }

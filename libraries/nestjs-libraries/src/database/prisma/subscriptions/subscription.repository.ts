@@ -89,12 +89,65 @@ export class SubscriptionRepository {
     });
   }
 
-  deleteSubscriptionByCustomerId(customerId: string) {
+  deleteSubscriptionByCustomerId(customerId: string, provider: string) {
     return this._subscription.model.subscription.deleteMany({
       where: {
+        provider,
         organization: {
           paymentId: customerId,
         },
+      },
+    });
+  }
+
+  // A verified payment from a gateway makes that gateway the owner of the
+  // org's subscription row. Only rows holding the column's "stripe" default
+  // (stored before the column, or by an admin grant) - never a lifetime deal
+  // or another store's row.
+  claimDefaultProviderRow(organizationId: string, provider: string) {
+    return this._subscription.model.subscription.updateMany({
+      where: {
+        organizationId,
+        provider: 'stripe',
+        isLifetime: false,
+        deletedAt: null,
+      },
+      data: {
+        provider,
+      },
+    });
+  }
+
+  // Rows of organizations whose RazorPay subscription is live but were
+  // stored before the provider column (so they hold its "stripe" default)
+  claimLiveRazorpaySubscriptions(provider: string) {
+    return this._subscription.model.subscription.updateMany({
+      where: {
+        provider: 'stripe',
+        isLifetime: false,
+        deletedAt: null,
+        organization: {
+          // rzp_ customer keys are only created by RazorPay; a Stripe
+          // customer id (cus_) means Stripe may own this row
+          paymentId: {
+            startsWith: 'rzp_',
+          },
+          razorpaySubscriptionStatus: {
+            in: ['active', 'authenticated', 'pending'],
+          },
+        },
+      },
+      data: {
+        provider,
+      },
+    });
+  }
+
+  deleteSubscriptionByOrgId(organizationId: string, provider: string) {
+    return this._subscription.model.subscription.deleteMany({
+      where: {
+        organizationId,
+        provider,
       },
     });
   }
@@ -137,6 +190,7 @@ export class SubscriptionRepository {
   }
 
   async createOrUpdateSubscription(
+    provider: string,
     isTrailing: boolean,
     identifier: string,
     customerId: string,
@@ -157,7 +211,7 @@ export class SubscriptionRepository {
     await this._subscription.model.subscription.upsert({
       where: {
         organizationId: findOrg.id,
-        ...(!code
+        ...(!code && customerId
           ? {
               organization: {
                 paymentId: customerId,
@@ -167,6 +221,7 @@ export class SubscriptionRepository {
       },
       update: {
         subscriptionTier: billing,
+        provider,
         totalChannels,
         period,
         identifier,
@@ -177,6 +232,7 @@ export class SubscriptionRepository {
       create: {
         organizationId: findOrg.id,
         subscriptionTier: billing,
+        provider,
         isLifetime: !!code,
         totalChannels,
         period,
@@ -318,6 +374,39 @@ export class SubscriptionRepository {
         isLifetime: data.isLifetime,
         identifier: makeId(10),
         deletedAt: null,
+      },
+    });
+  }
+
+  // The caller picks the id, so charging the same work twice is one row
+  chargeCredits(
+    id: string,
+    organizationId: string,
+    type: string,
+    credits: number
+  ) {
+    return this._credits.model.credits.upsert({
+      where: {
+        id,
+      },
+      create: {
+        id,
+        organizationId,
+        credits,
+        type,
+      },
+      update: {},
+      select: {
+        id: true,
+      },
+    });
+  }
+
+  refundCredits(organizationId: string, id: string) {
+    return this._credits.model.credits.deleteMany({
+      where: {
+        id,
+        organizationId,
       },
     });
   }

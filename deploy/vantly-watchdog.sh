@@ -66,9 +66,11 @@ probe() {
     >/dev/null 2>&1
 }
 
-# 1. Containers: start any that are stopped (no rebuild, no recreate)
+# 1. Containers: start any that are stopped (no rebuild, no recreate).
+#    temporal-elasticsearch is left out: docker-compose.override.yml on the
+#    server disables it (ENABLE_ES=false).
 started=0
-for c in postiz-postgres postiz-redis temporal-postgresql temporal-elasticsearch temporal postiz; do
+for c in postiz-postgres postiz-redis temporal-postgresql temporal postiz; do
   if running "$c"; then
     passed "container-$c"
   elif failed "container-$c"; then
