@@ -205,7 +205,7 @@ export class WhopProvider extends SocialAbstract implements SocialProvider {
       if (!params?.id) return [];
 
       const response = await fetch(
-        `https://api.whop.com/api/v1/forums?company_id=${params.id}&first=50`,
+        `https://api.whop.com/api/v1/forums?account_id=${params.id}&company_id=${params.id}&first=50`,
         {
           headers: {
             Authorization: `Bearer ${accessToken}`,
@@ -213,6 +213,7 @@ export class WhopProvider extends SocialAbstract implements SocialProvider {
         }
       );
 
+      // Whop renamed this filter to account_id (company_id kept for older API versions)
       const { data } = await response.json();
 
       return (data || []).map((forum: any) => ({
