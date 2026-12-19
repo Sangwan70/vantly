@@ -120,6 +120,26 @@ function safeStringify(obj: any) {
   });
 }
 
+// The platform's own explanation from an error response, for providers whose
+// handleErrors does not recognise it - so the failure says e.g. "Apps with
+// Trial access may not create Pins in production" instead of "Unknown Error".
+function platformMessage(json: string): string | undefined {
+  try {
+    const parsed = JSON.parse(json);
+    const message =
+      parsed?.message ||
+      parsed?.error_description ||
+      (typeof parsed?.error === 'string' ? parsed.error : parsed?.error?.message) ||
+      parsed?.errors?.[0]?.message ||
+      parsed?.errors?.[0]?.detail;
+    return typeof message === 'string' && message.trim()
+      ? message.trim().slice(0, 300)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export abstract class SocialAbstract {
   abstract identifier: string;
   maxConcurrentJob = 1;
@@ -395,7 +415,7 @@ export abstract class SocialAbstract {
         identifier,
         json,
         '{}',
-        handleError?.value || 'Unknown Error'
+        handleError?.value || platformMessage(json) || 'Unknown Error'
       );
     }
   }
@@ -506,7 +526,7 @@ export abstract class SocialAbstract {
         identifier,
         totalRetries + 1,
         ignoreConcurrency,
-        handleError?.value || 'Unknown Error'
+        handleError?.value || platformMessage(json) || 'Unknown Error'
       );
     }
 
@@ -518,7 +538,7 @@ export abstract class SocialAbstract {
         identifier,
         totalRetries + 1,
         ignoreConcurrency,
-        handleError?.value || 'Unknown Error'
+        handleError?.value || platformMessage(json) || 'Unknown Error'
       );
     }
 
@@ -548,7 +568,7 @@ export abstract class SocialAbstract {
       identifier,
       json,
       options.body!,
-      handleError?.value || 'Unknown Error'
+      handleError?.value || platformMessage(json) || 'Unknown Error'
     );
   }
 
